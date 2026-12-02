@@ -307,7 +307,8 @@ final class PlayerController {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             guard let self else { return }
-            guard await self.ensurePlayerReady() else { return }
+            // Generous: right after launch the IFrame API is still loading over the network.
+            guard await self.ensurePlayerReady(timeout: .seconds(20)) else { return }
             do {
                 try await self.player.load(source: .video(id: item.id))
             } catch {

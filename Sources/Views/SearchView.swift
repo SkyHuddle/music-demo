@@ -8,7 +8,8 @@ struct SearchView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if search.hasAPIKey {
+                // Without a key the list can only hold DEBUG sample rows (-demoResults).
+                if search.hasAPIKey || !search.results.isEmpty {
                     resultsList
                 } else {
                     MissingAPIKeyView()
@@ -40,7 +41,9 @@ struct SearchView: View {
                 .buttonStyle(.plain)
             }
             if !search.results.isEmpty {
-                Text("Searches this session: \(search.apiSearchesThisSession) (100 quota units each; repeat queries are served from cache).")
+                Text(search.hasAPIKey
+                     ? "Searches this session: \(search.apiSearchesThisSession) (100 quota units each; repeat queries are served from cache)."
+                     : "Sample rows (debug build without an API key).")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

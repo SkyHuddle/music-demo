@@ -102,3 +102,17 @@ final class SearchModel {
         ])
     }
 }
+
+#if DEBUG
+extension SearchModel {
+    /// CI screenshots only (`-demoResults`): shows hard-coded sample rows without calling the API.
+    func showDemoResults(_ items: [VideoItem]) {
+        searchTask?.cancel()
+        isLoading = false
+        errorMessage = nil
+        query = "blender open movie"
+        lastSubmittedQuery = query
+        results = items
+    }
+}
+#endif

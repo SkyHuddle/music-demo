@@ -46,7 +46,37 @@ final class AppModel {
         self.hasAPIKey = client != nil
 
         log.log(.settings, "keep_playing_in_background", ["enabled": LogFormat.flag(experiment.isEnabled), "at": "launch"])
+
+        #if DEBUG
+        applyDebugLaunchOptions(.current)
+        #endif
     }
+
+    #if DEBUG
+    /// CI screenshots only (see DebugLaunchOptions). Uses the same code paths as the UI: sample rows
+    /// in the Search list, and a normal queue load through PlayerController (YouTubePlayerKit
+    /// `load(source:)` on the official IFrame player).
+    func applyDebugLaunchOptions(_ options: DebugLaunchOptions) {
+        guard options != DebugLaunchOptions() else { return }
+        log.log(.app, "debug_launch_options", [
+            "initial_tab": options.initialTab ?? "nil",
+            "demo_video": options.demoVideoID ?? "nil",
+            "demo_results": LogFormat.flag(options.demoResults),
+        ])
+        if options.demoResults {
+            search.showDemoResults(DebugLaunchOptions.demoVideos)
+        }
+        if let id = options.demoVideoID {
+            let item = DebugLaunchOptions.demoItem(id: id)
+            let samples = DebugLaunchOptions.demoVideos
+            if options.demoResults, let index = samples.firstIndex(of: item) {
+                player.play(items: samples, startAt: index)
+            } else {
+                player.play(items: [item], startAt: 0)
+            }
+        }
+    }
+    #endif
 
     func scenePhaseChanged(to phase: AppScenePhase) {
         guard phase != scene else { return }

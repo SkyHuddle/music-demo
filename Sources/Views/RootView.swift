@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppTab: Hashable {
+enum AppTab: String, Hashable {
     case search, coverage, log
 }
 
@@ -13,6 +13,16 @@ struct RootView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: AppTab = .search
+
+    init(model: AppModel) {
+        self.model = model
+        #if DEBUG
+        // CI screenshots: -initialTab search|coverage|log (see DebugLaunchOptions).
+        if let tab = DebugLaunchOptions.current.initialTab.flatMap(AppTab.init(rawValue:)) {
+            _selectedTab = State(initialValue: tab)
+        }
+        #endif
+    }
 
     var body: some View {
         GeometryReader { geometry in
