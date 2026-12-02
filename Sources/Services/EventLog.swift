@@ -18,7 +18,7 @@ final class EventLog {
 
     @ObservationIgnored private var fileHandle: FileHandle?
     @ObservationIgnored private var nextID = 0
-    @ObservationIgnored private let maxInMemory = 5_000
+    private let maxInMemory = 5_000
 
     init(fileName: String = "\(AppConfig.fileSlug)-events.log") {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
