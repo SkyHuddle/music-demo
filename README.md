@@ -71,7 +71,12 @@ For a device build set `BUNDLE_ID` and `DEVELOPMENT_TEAM` in `Config/Secrets.xcc
 - **Build & Test** (`.github/workflows/build.yml`): runs on every push/PR and manually
   (Actions > Build & Test > Run workflow). macOS 26 runner, Xcode 26.6, XcodeGen, builds and runs
   the unit tests on an iPhone 17 simulator with signing disabled. On failure, the `.xcresult` and
-  the raw `xcodebuild` log are attached as an artifact.
+  the raw `xcodebuild` logs are attached as an artifact. Whenever the app builds, a Screenshots
+  step launches it in the simulator with DEBUG-only launch arguments (`-initialTab
+  search|coverage|log`, `-demoResults`, `-demoVideoID <id>`; see
+  `Sources/Core/DebugLaunchOptions.swift`) and uploads PNGs of each tab and of the player with a
+  video loaded (Big Buck Bunny, Blender Foundation), plus the app's event log, as the
+  `screenshots` artifact.
 - **TestFlight (internal)** (`.github/workflows/testflight.yml`): manual only. Archives Release
   with automatic signing via the API key, sets the build number to `github.run_number`, exports
   with `destination=upload` and uploads. Then add yourself as an internal tester in App Store
