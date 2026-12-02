@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Used by .github/workflows/testflight.yml with `xcodebuild -exportArchive`.
+  - method app-store-connect: current name (the older "app-store" is deprecated; see `xcodebuild -help`).
+  - destination upload: export + upload to App Store Connect in one step (auth via the API key flags).
+  - teamID: replaced in CI with the DEVELOPMENT_TEAM repository variable.
+  - manageAppVersionAndBuildNumber false: keep CFBundleVersion = github.run_number set at archive time.
+  - testFlightInternalTestingOnly true: the build can only go to INTERNAL TestFlight testers.
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>teamID</key>
+	<string>REPLACED_IN_CI</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>testFlightInternalTestingOnly</key>
+	<true/>
+</dict>
+</plist>

@@ -1,0 +1,95 @@
+name: Build & Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# Runner/Xcode facts verified on 2026-12-02 against actions/runner-images
+# images/macos/macos-26-arm64-Readme.md (image 20261123.0526.1):
+#   - label `macos-26` = macOS 26 on arm64 (`macos-latest` also points there, but we pin).
+#   - Xcode 26.6 is the default, installed at /Applications/Xcode_26.6.app (26.0.1 ... 26.6 present).
+#   - iOS 26.5 simulator runtime with "iPhone 17"; xcbeautify 3.2.1 preinstalled.
+#   - XcodeGen is NOT preinstalled -> brew install.
+# We still select Xcode explicitly so a future default change can't silently move the toolchain.
+env:
+  XCODE_APP: /Applications/Xcode_26.6.app
+  SIM_DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=latest
+
+jobs:
+  build-and-test:
+    name: Build + unit tests (iOS Simulator)
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          if [ -d "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP"
+          else
+            echo "::warning::$XCODE_APP not found; using default $(xcode-select -p)"
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Write Config/Secrets.xcconfig
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Empty is allowed (fork PRs, or no secret yet): the app then shows "API key missing".
+          # No quotes around the value: in xcconfig they would become part of the key.
+          printf 'YOUTUBE_API_KEY = %s\n' "${YOUTUBE_API_KEY:-}" > Config/Secrets.xcconfig
+          if [ -z "${YOUTUBE_API_KEY:-}" ]; then
+            echo "::notice::YOUTUBE_API_KEY secret is empty; building without an API key."
+          fi
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Show available simulators
+        run: xcrun simctl list devices available | grep -E "iOS|iPhone" || true
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          mkdir -p build
+          beautify() { if command -v xcbeautify >/dev/null 2>&1; then xcbeautify; else cat; fi; }
+          # Raw log is kept in build/xcodebuild-test.log (uploaded on failure).
+          xcodebuild \
+            -project Prototype.xcodeproj \
+            -scheme Prototype \
+            -configuration Debug \
+            -destination "$SIM_DESTINATION" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            test 2>&1 | tee build/xcodebuild-test.log | beautify
+
+      - name: Upload xcresult and raw log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.run_number }}
+          path: |
+            build/TestResults.xcresult
+            build/xcodebuild-test.log
+          if-no-files-found: ignore
+          retention-days: 14

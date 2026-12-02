@@ -1,0 +1,18 @@
+// Shared build settings for every target and configuration (wired in project.yml -> configFiles).
+//
+// The codename lives here and only here: change APP_DISPLAY_NAME to rename what shows on the
+// home screen, in the log file name and in the UI. Xcode target/module names are deliberately
+// generic ("Prototype") so a rename never touches project.yml, Swift imports or tests.
+APP_DISPLAY_NAME = MusicProto
+
+// Placeholders. Override in Config/Secrets.xcconfig (local) or on the xcodebuild command line (CI):
+//   xcodebuild ... BUNDLE_ID=com.you.musicproto DEVELOPMENT_TEAM=ABCDE12345
+BUNDLE_ID = com.example.musicproto
+DEVELOPMENT_TEAM =
+
+// Never put a real key here. It is read from the gitignored Secrets.xcconfig below and copied
+// into Info.plist (key "YouTubeAPIKey") at build time. Empty means "missing" in the app.
+YOUTUBE_API_KEY =
+
+// Optional include: the build does not fail when the file is absent.
+#include? "Secrets.xcconfig"
