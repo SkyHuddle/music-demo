@@ -185,31 +185,34 @@ struct PlaylistDetailView: View {
         }
     }
 
+    /// Conditionals live inside the items (view builders), not in the toolbar builder itself.
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        if isEditing {
-            ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .topBarLeading) {
+            if isEditing {
                 Button(selection.count == allRows.count ? "Deselect All" : "Select All") {
                     selection = selection.count == allRows.count ? [] : Set(allRows.map(\.id))
                 }
             }
-            ToolbarItem(placement: .principal) {
+        }
+        ToolbarItem(placement: .principal) {
+            if isEditing {
                 Text(selection.isEmpty ? "Select songs" : "\(selection.count) selected")
                     .font(.headline)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") {
-                    withAnimation { editMode = .inactive }
-                }
-            }
-        } else {
-            ToolbarItem(placement: .principal) {
+            } else {
                 Text(title)
                     .font(.headline)
                     .lineLimit(1)
                     .opacity(showsInlineTitle ? 1 : 0)
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if isEditing {
+                Button("Done") {
+                    withAnimation { editMode = .inactive }
+                }
+                .fontWeight(.semibold)
+            } else {
                 Button {
                     model.ui.selectedTab = .search
                 } label: {

@@ -11,8 +11,8 @@ import Observation
 //
 // Everything experiment-specific lives here. To remove the experiment:
 //   1. delete this file,
-//   2. delete the lines marked "BackgroundExperiment" in PlayerController.swift, AppModel.swift
-//      and LogView.swift,
+//   2. delete the lines marked "BackgroundExperiment" in PlayerController.swift, AppModel.swift,
+//      SettingsView.swift and LogView.swift,
 //   3. remove `UIBackgroundModes: [audio]` from project.yml.
 //
 // What it does (only when the "Keep playing in background" toggle is ON, default ON):
