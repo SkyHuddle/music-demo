@@ -156,6 +156,14 @@ struct YouTubeAPIClient: Sendable {
         guard !apiKey.isEmpty else { return text }
         return text.replacingOccurrences(of: apiKey, with: "<redacted>")
     }
+
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws(YouTubeAPIError) -> T {
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw YouTubeAPIError.decoding(String(describing: error))
+        }
+    }
 }
 
 extension YouTubeAPIError {
@@ -166,14 +174,6 @@ extension YouTubeAPIError {
         case let .http(status, reason, message): return .http(status: status, reason: reason.map(redact), message: message.map(redact))
         case let .decoding(detail): return .decoding(redact(detail))
         case let .transport(detail): return .transport(redact(detail))
-        }
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws(YouTubeAPIError) -> T {
-        do {
-            return try JSONDecoder().decode(T.self, from: data)
-        } catch {
-            throw YouTubeAPIError.decoding(String(describing: error))
         }
     }
 }
