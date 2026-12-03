@@ -56,11 +56,13 @@ struct PlaylistDetailView: View {
             ContentUnavailableView("Playlist deleted", systemImage: "music.note.list")
                 .background(DS.base)
         } else {
-            list
+            decorated
         }
     }
 
-    private var list: some View {
+    // The screen is split into three properties so each type-checks on its own.
+
+    private var listCore: some View {
         let shown = rows
         let currentID = model.player.currentItem?.id
         return List(selection: $selection) {
@@ -133,6 +135,10 @@ struct PlaylistDetailView: View {
         .background(DS.base)
         .contentMargins(.bottom, DS.Space.l, for: .scrollContent)
         .environment(\.editMode, $editMode)
+    }
+
+    private var withToolbar: some View {
+        listCore
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isEditing)
@@ -162,6 +168,10 @@ struct PlaylistDetailView: View {
                 deletePlaylist: deletePlaylist
             )
         }
+    }
+
+    private var decorated: some View {
+        withToolbar
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top > 300
         } action: { _, scrolledPastHeader in
