@@ -1,12 +1,15 @@
 import SwiftUI
 import UIKit
 
+/// Developer screen (Settings > Developer), pushed inside the Settings navigation stack.
 struct CoverageView: View {
 
     let runner: CoverageRunner
+    /// Called when a run starts: the shell shows the player (Now Playing, video) above the sheet.
+    var onRunStarted: () -> Void = {}
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 Section {
                     controls
@@ -61,6 +64,7 @@ struct CoverageView: View {
         } else {
             Button {
                 runner.start()
+                onRunStarted()
             } label: {
                 Label("Run coverage test", systemImage: "play.circle")
             }

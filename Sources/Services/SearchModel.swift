@@ -110,7 +110,7 @@ extension SearchModel {
         searchTask?.cancel()
         isLoading = false
         errorMessage = nil
-        query = "blender open movie"
+        query = "halflight"
         lastSubmittedQuery = query
         results = items
     }

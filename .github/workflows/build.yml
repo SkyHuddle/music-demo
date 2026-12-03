@@ -165,29 +165,55 @@ jobs:
           }
           shot() { xcrun simctl io "$UDID" screenshot --type=png "$OUT/$1.png"; }
 
-          launch -initialTab search -demoResults
-          sleep 10; shot 01-search
-
+          # -demoLibrary: fictional in-memory library + a queued (not loaded) now-playing item, so
+          # these need no network. See Sources/Core/DebugLaunchOptions.swift.
+          launch -demoLibrary -initialTab home
+          sleep 8; shot 01-home
+          launch -demoLibrary -initialTab home -scrollToBottom
+          sleep 10; shot 02-home-scrolled
+          launch -demoLibrary -initialTab search -demoResults
+          sleep 8; shot 03-search
+          launch -demoLibrary -initialTab library
+          sleep 8; shot 04-library
+          launch -demoLibrary -initialTab library -libraryGrid
+          sleep 8; shot 05-library-grid
+          launch -emptyLibrary -initialTab library
+          sleep 8; shot 06-library-empty
+          launch -demoLibrary -initialTab library -openPlaylist
+          sleep 8; shot 07-playlist
+          launch -demoLibrary -initialTab library -openPlaylist -playlistEdit
+          sleep 8; shot 08-playlist-edit
+          launch -demoLibrary -initialTab home -openAddToPlaylist
+          sleep 8; shot 09-add-to-playlist
+          launch -demoLibrary -openNowPlaying song
+          sleep 8; shot 10-nowplaying-song
+          launch -demoLibrary -openNowPlaying song -openQueue
+          sleep 8; shot 12-queue
+          launch -demoLibrary -openNowPlaying song -openSleepTimer
+          sleep 8; shot 13-sleep-timer
+          launch -demoLibrary -initialTab library -openSettings
+          sleep 8; shot 14-settings
+          launch -demoLibrary -initialTab home -reduceTransparency
+          sleep 8; shot 15-reduced-transparency
           launch -initialTab coverage
-          sleep 10; shot 02-coverage
-
+          sleep 8; shot 16-coverage
           launch -initialTab log
-          sleep 10; shot 03-log
+          sleep 8; shot 17-log
 
           # The video loads through the normal queue path once the IFrame API is ready; give the
-          # network-loaded player plenty of time, then retake in case it was still buffering.
-          launch -initialTab search -demoResults -demoVideoID "$DEMO_VIDEO_ID"
-          sleep 25; shot 04-player
-          sleep 15; shot 05-player-retake
+          # network-loaded player plenty of time. (CI runners get YouTube's bot check: judge the
+          # framing of the video area, not its content.)
+          launch -demoLibrary -demoVideoID "$DEMO_VIDEO_ID" -openNowPlaying video
+          sleep 25; shot 11-nowplaying-video
 
           if [ "$REAL_SEARCH" = "true" ]; then
             # 1) Real search through the normal submit path (search.list + videos.list).
             launch -demoQuery "$REAL_QUERY"
-            sleep 10; shot 06-search-real
+            sleep 10; shot 18-search-real
             # 2) Same query again (a fresh launch, so a 2nd search.list call), then the first
             #    embeddable result is played through the normal player path.
             launch -demoQuery "$REAL_QUERY" -demoPlayFirst
-            sleep 15; shot 07-search-real-playing
+            sleep 15; shot 19-search-real-playing
           else
             echo "Real-search screenshots skipped (run manually with real_search=true)."
           fi

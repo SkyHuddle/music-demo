@@ -53,6 +53,42 @@ struct DebugLaunchOptionsTests {
         #expect(DebugLaunchOptions(arguments: ["-initialTab", "coverage"]).launchTab == "coverage")
     }
 
+    @Test func parsesScreenshotStateOptions() {
+        let options = DebugLaunchOptions(arguments: [
+            "/path/to/Prototype", "-demoLibrary", "-openNowPlaying", "Video", "-openQueue", "-openSleepTimer",
+            "-openPlaylist", "-playlistEdit", "-libraryGrid", "-openAddToPlaylist", "-openSettings",
+            "-reduceTransparency", "-scrollToBottom", "-emptyLibrary",
+        ])
+        #expect(options.demoLibrary)
+        #expect(options.openNowPlaying == "video")
+        #expect(options.openQueue && options.openSleepTimer)
+        #expect(options.openPlaylist && options.playlistEdit && options.libraryGrid)
+        #expect(options.openAddToPlaylist && options.openSettings)
+        #expect(options.reduceTransparency && options.scrollToBottom && options.emptyLibrary)
+        #expect(options != DebugLaunchOptions())
+    }
+
+    @Test func openNowPlayingModeIsOptional() {
+        #expect(DebugLaunchOptions(arguments: ["-openNowPlaying"]).openNowPlaying == "song")
+        let next = DebugLaunchOptions(arguments: ["-openNowPlaying", "-openQueue"])
+        #expect(next.openNowPlaying == "song")
+        #expect(next.openQueue)
+        #expect(DebugLaunchOptions(arguments: ["-openNowPlaying", "song"]).openNowPlaying == "song")
+    }
+
+    @Test func demoLibraryIsFictionalAndConsistent() {
+        let snapshot = DemoLibrary.snapshot()
+        #expect(snapshot.playlists.count >= 5)
+        #expect(snapshot.tracks.count >= 14)
+        // Every referenced track exists, and no demo track pretends to be a real video id.
+        let referenced = snapshot.playlists.flatMap { $0.entries.map(\.trackID) } + snapshot.favourites.map(\.trackID)
+        #expect(referenced.allSatisfy { snapshot.tracks[$0] != nil })
+        #expect(snapshot.tracks.keys.allSatisfy { $0.hasPrefix("demo-") })
+        #expect(snapshot.tracks.values.allSatisfy { $0.thumbnailURL == nil && $0.coverSeed != nil })
+        let ranked = VersionBadge.rankOfficialFirst(DemoLibrary.searchResults) { $0.versionBadges }
+        #expect(ranked.first?.channelTitle == "Aurelia Dunn - Topic")
+    }
+
     @Test func demoItemFallsBackToGenericSample() {
         #expect(DebugLaunchOptions.demoItem(id: "aqz-KE-bpKQ").channelTitle == "Blender")
         let other = DebugLaunchOptions.demoItem(id: "xyz")

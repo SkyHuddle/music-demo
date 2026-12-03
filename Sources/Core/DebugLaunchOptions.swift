@@ -4,21 +4,38 @@ import Foundation
 /// DEBUG-only launch arguments, used by CI (`.github/workflows/build.yml`, Screenshots step) to put
 /// the app into a known state for simulator screenshots without UI tests or an API key:
 ///
-///     -initialTab search|coverage|log   tab selected at launch
-///     -demoVideoID <id>                 loads that video in the Stage (official IFrame player via
+///     -initialTab home|library|search   tab selected at launch; `coverage` / `log` open
+///                                       Settings > Developer on that screen instead
+///     -demoVideoID <id>                 loads that video (official IFrame player via
 ///                                       YouTubePlayerKit `load(source:)`, exactly like a tapped result)
-///     -demoResults                      fills the Search tab with a few hard-coded sample rows
+///     -demoResults                      fills Search with fictional sample rows (no API call)
 ///     -demoQuery "<text>"               opens Search, types <text> into the field and submits it
 ///                                       through the normal path (real search.list + videos.list;
 ///                                       costs 101 quota units unless cached)
 ///     -demoPlayFirst                    with -demoQuery: then plays the first embeddable result
 ///                                       through the normal player path (like tapping that row)
+///     -demoLibrary                      fictional in-memory library (never written to disk) plus a
+///                                       now-playing item and queue (not loaded into the player)
+///     -emptyLibrary                     an empty in-memory library
+///     -openNowPlaying song|video        Now Playing open at launch in that mode
+///     -openQueue                        with -openNowPlaying: the queue pane
+///     -openSleepTimer                   with -openNowPlaying: the sleep timer sheet
+///     -openPlaylist                     pushes the first demo playlist (Home/Library tab)
+///     -playlistEdit                     with -openPlaylist: edit mode with three rows selected
+///     -libraryGrid                      Library in grid layout
+///     -openAddToPlaylist                the Add to Playlist sheet for the now-playing item
+///     -openSettings                     the Settings sheet
+///     -reduceTransparency               the app's "Reduce glass" on for this launch (not saved)
+///     -scrollToBottom                   Home scrolls to its end after launch
 ///
 /// Not compiled into Release builds.
 struct DebugLaunchOptions: Equatable, Sendable {
 
     static let optionNames: Set<String> = [
         "-initialTab", "-demoVideoID", "-demoResults", "-demoQuery", "-demoPlayFirst",
+        "-demoLibrary", "-emptyLibrary", "-openNowPlaying", "-openQueue", "-openSleepTimer",
+        "-openPlaylist", "-playlistEdit", "-libraryGrid", "-openAddToPlaylist", "-openSettings",
+        "-reduceTransparency", "-scrollToBottom",
     ]
 
     var initialTab: String?
@@ -26,6 +43,19 @@ struct DebugLaunchOptions: Equatable, Sendable {
     var demoResults = false
     var demoQuery: String?
     var demoPlayFirst = false
+    var demoLibrary = false
+    var emptyLibrary = false
+    /// "song" or "video".
+    var openNowPlaying: String?
+    var openQueue = false
+    var openSleepTimer = false
+    var openPlaylist = false
+    var playlistEdit = false
+    var libraryGrid = false
+    var openAddToPlaylist = false
+    var openSettings = false
+    var reduceTransparency = false
+    var scrollToBottom = false
 
     init(
         initialTab: String? = nil,
@@ -77,6 +107,36 @@ struct DebugLaunchOptions: Equatable, Sendable {
                 }
             case "-demoPlayFirst":
                 demoPlayFirst = true
+            case "-demoLibrary":
+                demoLibrary = true
+            case "-emptyLibrary":
+                emptyLibrary = true
+            case "-openNowPlaying":
+                // The mode is optional: "-openNowPlaying" alone means song.
+                if let value, ["song", "video"].contains(value.lowercased()) {
+                    openNowPlaying = value.lowercased()
+                    index += 1
+                } else {
+                    openNowPlaying = "song"
+                }
+            case "-openQueue":
+                openQueue = true
+            case "-openSleepTimer":
+                openSleepTimer = true
+            case "-openPlaylist":
+                openPlaylist = true
+            case "-playlistEdit":
+                playlistEdit = true
+            case "-libraryGrid":
+                libraryGrid = true
+            case "-openAddToPlaylist":
+                openAddToPlaylist = true
+            case "-openSettings":
+                openSettings = true
+            case "-reduceTransparency":
+                reduceTransparency = true
+            case "-scrollToBottom":
+                scrollToBottom = true
             default:
                 break
             }
@@ -88,8 +148,8 @@ struct DebugLaunchOptions: Equatable, Sendable {
         DebugLaunchOptions(arguments: ProcessInfo.processInfo.arguments)
     }
 
-    /// Sample rows for `-demoResults`: Blender open movies (public, embeddable, not music-label
-    /// content). Durations are left unknown on purpose rather than guessed.
+    /// Real, embeddable sample videos for `-demoVideoID` (Blender open movies: public, not
+    /// music-label content). Durations are left unknown on purpose rather than guessed.
     static let demoVideos: [VideoItem] = {
         let samples: [(id: String, title: String, channel: String)] = [
             ("aqz-KE-bpKQ", "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", "Blender"),

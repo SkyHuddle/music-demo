@@ -5,8 +5,9 @@ struct LogView: View {
     let log: EventLog
     @Bindable var experiment: BackgroundExperiment // BackgroundExperiment
 
+    /// Developer screen (Settings > Developer), pushed inside the Settings navigation stack.
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 // BackgroundExperiment: settings toggle (default ON).
                 Section {
@@ -17,7 +18,7 @@ struct LogView: View {
                             .foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Settings")
+                    Text("Background experiment")
                 } footer: {
                     Text("Experiment only. When on, if the player pauses within ~3 s of leaving the app and you didn't pause it, the app calls play() up to 3 times. YouTube's API policies do not permit background playback; this build is for measurement on your own device.")
                 }

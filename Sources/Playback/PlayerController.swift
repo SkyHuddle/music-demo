@@ -28,17 +28,34 @@ final class PlayerController {
     /// YouTubePlayer.State: "idle" | "ready" | "error:<name>"
     private(set) var lifecycle = "idle"
     private(set) var lastErrorCode: Int?
-    private(set) var queue = PlaybackQueue<VideoItem>()
+    private(set) var queue = PlayQueue<VideoItem>()
     private(set) var mode: Mode = .normal
     private(set) var coverageItem: VideoItem?
     /// Our best knowledge of whether the *user* wants audio playing (vs. the system pausing it).
     private(set) var userIntendsToPlay = false
     private(set) var scene: AppScenePhase = .unknown
+    /// Seconds played of the current item (polled with the documented getCurrentTime()).
+    private(set) var elapsedSeconds: Double = 0
+    /// Duration of the current item: Data API value first, then the player's getDuration().
+    private(set) var durationSeconds: Double?
+    /// The video id last handed to the player with load(source:).
+    private(set) var loadedVideoID: String?
 
-    var currentItem: VideoItem? { mode == .coverage ? coverageItem : queue.current }
+    var currentItem: VideoItem? { mode == .coverage ? coverageItem : queue.currentItem }
     var isPlaying: Bool { phase == .playing || phase == .buffering }
     var canGoNext: Bool { mode == .normal && queue.hasNext(skipping: Self.skipInQueue) }
-    var canGoPrevious: Bool { mode == .normal && queue.hasPrevious(skipping: Self.skipInQueue) }
+    /// Previous is always possible with something loaded: it restarts or goes back (PreviousRule).
+    var canGoPrevious: Bool { mode == .normal && queue.current != nil }
+    var progress: Double {
+        guard let durationSeconds, durationSeconds > 0 else { return 0 }
+        return min(max(elapsedSeconds / durationSeconds, 0), 1)
+    }
+
+    /// Called once per item when it first reaches `playing` (feeds Recently Played).
+    @ObservationIgnored var onPlaybackStarted: (@MainActor (VideoItem, String?) -> Void)?
+    @ObservationIgnored weak var sleepTimer: SleepTimer?
+    @ObservationIgnored private var progressTask: Task<Void, Never>?
+    @ObservationIgnored private var seekTask: Task<Void, Never>?
 
     // MARK: Collaborators
 
@@ -87,6 +104,7 @@ final class PlayerController {
         )
         bindPlayer()
         bindServices()
+        startProgressPolling()
         log.log(.player, "init", [
             "origin": player.parameters.originURL?.absoluteString ?? "nil",
             "library": "YouTubePlayerKit",
@@ -100,15 +118,97 @@ final class PlayerController {
 
     // MARK: - User-facing controls
 
-    func play(items: [VideoItem], startAt index: Int) {
+    /// Plays `items[index]` and queues the rest as "Then from <sourceName>". The user's Up Next
+    /// entries are kept (they play before the rest of the new list).
+    func play(items: [VideoItem], startAt index: Int, sourceName: String? = nil, sourceID: String? = nil) {
         guard mode == .normal else {
             log.log(.queue, "ignored", ["reason": "coverage_running"])
             return
         }
-        queue.replace(with: items, startingAt: index)
-        log.log(.queue, "set", ["count": String(items.count), "index": String(index)])
-        guard let item = queue.current else { return }
+        queue.start(items: items, at: index, sourceName: sourceName, sourceID: sourceID)
+        log.log(.queue, "set", [
+            "count": String(items.count),
+            "index": String(index),
+            "up_next_kept": String(queue.upNext.count),
+            "shuffle": LogFormat.flag(queue.isShuffled),
+        ])
+        guard let item = queue.currentItem else { return }
         load(item, reason: "user_tap")
+    }
+
+    func playNext(_ item: VideoItem) {
+        queue.playNext(item)
+        log.log(.queue, "play_next", ["video": item.id, "up_next": String(queue.upNext.count)])
+        refreshRemoteCommands()
+    }
+
+    func addToQueue(_ item: VideoItem) {
+        queue.addToQueue(item)
+        log.log(.queue, "add_to_queue", ["video": item.id, "up_next": String(queue.upNext.count)])
+        refreshRemoteCommands()
+    }
+
+    func clearUpNext() {
+        queue.clearUpNext()
+        log.log(.queue, "clear_up_next")
+        refreshRemoteCommands()
+    }
+
+    func removeUpNext(atOffsets offsets: IndexSet) {
+        queue.removeUpNext(atOffsets: offsets)
+        refreshRemoteCommands()
+    }
+
+    func moveUpNext(fromOffsets source: IndexSet, toOffset destination: Int) {
+        queue.moveUpNext(fromOffsets: source, toOffset: destination)
+    }
+
+    func removeRemaining(atOffsets offsets: IndexSet) {
+        queue.removeRemaining(atOffsets: offsets)
+        refreshRemoteCommands()
+    }
+
+    func moveRemaining(fromOffsets source: IndexSet, toOffset destination: Int) {
+        queue.moveRemaining(fromOffsets: source, toOffset: destination)
+    }
+
+    func jump(toEntry id: Int) {
+        guard mode == .normal, let item = queue.jump(toEntry: id) else { return }
+        load(item, reason: "queue_tap")
+    }
+
+    func setShuffle(_ on: Bool) {
+        queue.setShuffle(on)
+        log.log(.queue, "shuffle", ["on": LogFormat.flag(on)])
+    }
+
+    func reshuffle() {
+        queue.reshuffle()
+        log.log(.queue, "reshuffle")
+    }
+
+    func cycleRepeatMode() {
+        queue.repeatMode = queue.repeatMode.next
+        log.log(.queue, "repeat", ["mode": queue.repeatMode.rawValue])
+        refreshRemoteCommands()
+    }
+
+    /// Seeks with the documented seek(to:allowSeekAhead:).
+    func seek(to seconds: Double, source: String) {
+        guard mode == .normal, currentItem != nil else { return }
+        let target = max(0, min(seconds, durationSeconds ?? seconds))
+        elapsedSeconds = target
+        log.log(.player, "seek", ["to_s": LogFormat.seconds(target), "source": source])
+        seekTask?.cancel()
+        seekTask = Task { [weak self] in
+            guard let self, self.playerAcceptsCommands else { return }
+            do {
+                try await self.player.seek(to: Measurement(value: target, unit: UnitDuration.seconds), allowSeekAhead: true)
+            } catch {
+                self.logAPIError("seek", error, source: source)
+            }
+        }
+        updateNowPlaying(rate: isPlaying ? 1 : 0)
     }
 
     func togglePlayPause(source: String) {
@@ -134,7 +234,13 @@ final class PlayerController {
     }
 
     func resume(source: String) {
-        guard mode == .normal, currentItem != nil else { return }
+        guard mode == .normal, let item = currentItem else { return }
+        // The queue can point at an item the player doesn't have yet (e.g. after a coverage run
+        // or a restored queue): load it rather than calling play() on something else.
+        if loadedVideoID != item.id {
+            load(item, reason: source)
+            return
+        }
         setIntent(true, source: source)
         audio.activateIfNeeded(reason: source)
         Task { [weak self] in
@@ -156,13 +262,21 @@ final class PlayerController {
         load(item, reason: source)
     }
 
+    /// Restarts the track if more than 3 s have played (or there is nothing before it), otherwise
+    /// goes to the previous track (PreviousRule).
     func previous(source: String) {
-        guard mode == .normal else { return }
-        guard let item = queue.retreat(skipping: Self.skipInQueue) else {
-            log.log(.queue, "previous_unavailable", ["source": source])
-            return
+        guard mode == .normal, queue.current != nil else { return }
+        let action = PreviousRule.action(
+            elapsedSeconds: elapsedSeconds,
+            hasPrevious: queue.hasPrevious(skipping: Self.skipInQueue)
+        )
+        switch action {
+        case .restartCurrent:
+            seek(to: 0, source: source)
+        case .previousTrack:
+            guard let item = queue.retreat(skipping: Self.skipInQueue) else { return }
+            load(item, reason: source)
         }
-        load(item, reason: source)
     }
 
     // MARK: - Scene
@@ -237,6 +351,9 @@ final class PlayerController {
         }
         coverageItem = nil
         queue.clear() // the loaded video no longer matches the old queue
+        loadedVideoID = nil
+        elapsedSeconds = 0
+        durationSeconds = nil
         mode = .normal
         log.log(.coverage, "mode", ["mode": "normal"])
     }
@@ -296,10 +413,13 @@ final class PlayerController {
         setIntent(true, source: reason)
         audio.activateIfNeeded(reason: reason)
         lastErrorCode = nil
+        loadedVideoID = item.id
+        elapsedSeconds = 0
+        durationSeconds = item.durationSeconds.flatMap { $0 > 0 ? Double($0) : nil }
         log.log(.queue, "load", [
             "video": item.id,
-            "index": queue.currentIndex.map { String($0) } ?? "nil",
-            "of": String(queue.count),
+            "played": String(queue.history.count),
+            "upcoming": String(queue.upcoming.count),
             "reason": reason,
             "api_embeddable": item.embeddable.map(LogFormat.flag) ?? "nil",
         ])
@@ -452,10 +572,25 @@ final class PlayerController {
             schedulePauseIntentCheck()
         case .ended:
             updateNowPlaying(rate: 0)
-            autoAdvance()
+            trackEnded()
         default:
             break
         }
+    }
+
+    private func trackEnded() {
+        if sleepTimer?.shouldStopAtTrackEnd() == true {
+            setIntent(false, source: "sleep_timer_end_of_track")
+            log.log(.queue, "stopped", ["reason": "sleep_timer_end_of_track"])
+            return
+        }
+        if queue.repeatMode == .one, queue.current != nil {
+            log.log(.queue, "repeat_one")
+            seek(to: 0, source: "repeat_one")
+            resume(source: "repeat_one")
+            return
+        }
+        autoAdvance()
     }
 
     private func handlePlayerError(code: Int?, raw: String?) {
@@ -491,6 +626,7 @@ final class PlayerController {
         guard let item = queue.advance(skipping: Self.skipInQueue) else {
             setIntent(false, source: "queue_end")
             log.log(.queue, "end_of_queue")
+            sleepTimer?.queueDidEnd()
             return
         }
         log.log(.queue, "auto_advance", ["to": item.id])
@@ -549,15 +685,20 @@ final class PlayerController {
         }
     }
 
+    private func refreshRemoteCommands() {
+        guard mode == .normal else { return }
+        nowPlaying.setNextPreviousEnabled(next: canGoNext, previous: canGoPrevious)
+    }
+
     private func updateNowPlaying(rate: Double) {
-        guard mode == .normal, let item = queue.current else { return }
-        let duration = item.durationSeconds.map { Double($0) }
+        guard mode == .normal, let item = queue.currentItem else { return }
+        let duration = durationSeconds ?? item.durationSeconds.map { Double($0) }
         nowPlaying.setNextPreviousEnabled(next: canGoNext, previous: canGoPrevious)
         Task { [weak self] in
             guard let self else { return }
             let elapsed = try? await self.player.getCurrentTime().converted(to: .seconds).value
             // Drop stale updates if the item changed while we were waiting on the JS bridge.
-            guard self.queue.current?.id == item.id, self.mode == .normal else { return }
+            guard self.queue.currentItem?.id == item.id, self.mode == .normal else { return }
             self.nowPlaying.update(
                 title: item.title,
                 artist: item.channelTitle,
@@ -572,8 +713,10 @@ final class PlayerController {
     /// unofficial `backgroundable` flag from the IFrame player's video data - relevant to what
     /// this prototype measures. Read-only; via YouTubePlayerKit's public getPlaybackMetadata().
     private func logMetadataOnce() {
-        guard let id = queue.current?.id, metadataLoggedVideoID != id else { return }
+        guard let current = queue.currentItem, metadataLoggedVideoID != current.id else { return }
+        let id = current.id
         metadataLoggedVideoID = id
+        onPlaybackStarted?(current, queue.sourceID)
         Task { [weak self] in
             guard let self else { return }
             guard let metadata = try? await self.player.getPlaybackMetadata() else {
@@ -591,6 +734,45 @@ final class PlayerController {
             ])
         }
     }
+
+    // MARK: - Progress
+
+    /// Twice a second while playing: elapsed time via the documented getCurrentTime(), and the
+    /// duration via getDuration() if the Data API didn't give one.
+    private func startProgressPolling() {
+        progressTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self else { return }
+                await self.pollProgress()
+            }
+        }
+    }
+
+    private func pollProgress() async {
+        guard mode == .normal, phase == .playing, playerAcceptsCommands, let id = loadedVideoID else { return }
+        if let time = try? await player.getCurrentTime() {
+            guard loadedVideoID == id else { return }
+            elapsedSeconds = time.converted(to: .seconds).value
+        }
+        if durationSeconds == nil, let duration = try? await player.getDuration() {
+            let seconds = duration.converted(to: .seconds).value
+            if loadedVideoID == id, seconds > 0 { durationSeconds = seconds }
+        }
+    }
+
+    #if DEBUG
+    /// CI screenshots only (`-demoLibrary`): puts a queue in place without loading the player, so
+    /// Now Playing and the mini-player have something to show offline. Pressing play then loads
+    /// the current item through the normal path (see `resume`).
+    func debugSeedQueue(items: [VideoItem], startAt index: Int, upNext: [VideoItem], sourceName: String, sourceID: String?, elapsed: Double) {
+        queue.start(items: items, at: index, sourceName: sourceName, sourceID: sourceID)
+        for item in upNext { queue.addToQueue(item) }
+        elapsedSeconds = elapsed
+        durationSeconds = queue.currentItem?.durationSeconds.map { Double($0) }
+        log.log(.app, "debug_seed_queue", ["items": String(items.count), "up_next": String(upNext.count)])
+    }
+    #endif
 
     // MARK: - Helpers
 
