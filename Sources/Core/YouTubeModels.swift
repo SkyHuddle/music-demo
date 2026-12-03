@@ -116,6 +116,10 @@ struct VideoItem: Identifiable, Hashable, Sendable {
     var embeddable: Bool?
     var privacyStatus: String?
     var regionRestriction: YTVideo.RegionRestriction?
+    /// Library-only metadata (never from the Data API): album name and a procedural cover seed
+    /// for items without a thumbnail.
+    var album: String?
+    var coverSeed: String?
 
     var isKnownNotEmbeddable: Bool { embeddable == false }
 
@@ -127,7 +131,9 @@ struct VideoItem: Identifiable, Hashable, Sendable {
         durationSeconds: Int? = nil,
         embeddable: Bool? = nil,
         privacyStatus: String? = nil,
-        regionRestriction: YTVideo.RegionRestriction? = nil
+        regionRestriction: YTVideo.RegionRestriction? = nil,
+        album: String? = nil,
+        coverSeed: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -137,6 +143,8 @@ struct VideoItem: Identifiable, Hashable, Sendable {
         self.embeddable = embeddable
         self.privacyStatus = privacyStatus
         self.regionRestriction = regionRestriction
+        self.album = album
+        self.coverSeed = coverSeed
     }
 
     init(video: YTVideo) {
