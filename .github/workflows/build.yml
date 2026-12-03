@@ -195,6 +195,8 @@ jobs:
           sleep 8; shot 14-settings
           launch -demoLibrary -initialTab home -reduceTransparency
           sleep 8; shot 15-reduced-transparency
+          launch -demoLibrary -openNowPlaying song -reduceTransparency
+          sleep 8; shot 15b-reduced-transparency-nowplaying
           launch -initialTab coverage
           sleep 8; shot 16-coverage
           launch -initialTab log

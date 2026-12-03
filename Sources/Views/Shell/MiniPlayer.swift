@@ -6,9 +6,11 @@ import SwiftUI
 /// track. Inline placement (tab bar minimised) drops the subtitle and shrinks the artwork.
 struct MiniPlayer: View {
     let model: AppModel
+    /// Passed in explicitly: the accessory is hosted by the system and doesn't see the
+    /// environment values set at the root.
+    let solidSurfaces: Bool
 
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
-    @Environment(\.dsSolidSurfaces) private var solidSurfaces
     @State private var playTaps = 0
     @State private var skipTaps = 0
 

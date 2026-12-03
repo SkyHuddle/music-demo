@@ -89,6 +89,8 @@ private struct AppTabs: View {
 private struct MiniPlayerAccessory: ViewModifier {
     let model: AppModel
 
+    @Environment(\.dsSolidSurfaces) private var solidSurfaces
+
     private var isVisible: Bool {
         model.player.mode == .normal && model.player.queue.current != nil && !model.ui.hidesMiniPlayer
     }
@@ -97,12 +99,14 @@ private struct MiniPlayerAccessory: ViewModifier {
         if #available(iOS 26.1, *) {
             // Keeps the TabView's identity stable while the accessory comes and goes.
             content.tabViewBottomAccessory(isEnabled: isVisible) {
-                MiniPlayer(model: model)
+                MiniPlayer(model: model, solidSurfaces: solidSurfaces)
+                    .environment(\.dsSolidSurfaces, solidSurfaces)
             }
         } else {
             if isVisible {
                 content.tabViewBottomAccessory {
-                    MiniPlayer(model: model)
+                    MiniPlayer(model: model, solidSurfaces: solidSurfaces)
+                    .environment(\.dsSolidSurfaces, solidSurfaces)
                 }
             } else {
                 content

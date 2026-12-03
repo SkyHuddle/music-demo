@@ -76,7 +76,7 @@ extension VideoItem {
 
     /// Why this item can't be played here, if the Data API told us. Nil when playable or unknown.
     var unavailableReason: String? {
-        if isKnownNotEmbeddable { return "Can't play here · embedding is off" }
+        if isKnownNotEmbeddable { return "Can't play here · embedding off" }
         if regionRestriction?.isBlocked(in: AppConfig.coverageRegionCode) == true {
             return "Not available in \(AppConfig.coverageRegionCode)"
         }
