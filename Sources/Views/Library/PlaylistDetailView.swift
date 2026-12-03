@@ -138,82 +138,29 @@ struct PlaylistDetailView: View {
         .navigationBarBackButtonHidden(isEditing)
         .toolbar(isEditing ? .hidden : .visible, for: .tabBar)
         .toolbar {
-            // Conditionals live inside the items (view builders), not in the toolbar builder.
-            ToolbarItem(placement: .topBarLeading) {
-                if isEditing {
-                    Button(selection.count == allRows.count ? "Deselect All" : "Select All") {
-                        selection = selection.count == allRows.count ? [] : Set(allRows.map(\.id))
-                    }
-                }
-            }
-            ToolbarItem(placement: .principal) {
-                if isEditing {
-                    Text(selection.isEmpty ? "Select songs" : "\(selection.count) selected")
-                        .font(.headline)
-                } else {
-                    Text(title)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .opacity(showsInlineTitle ? 1 : 0)
-                }
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if isEditing {
-                    Button("Done") {
-                        withAnimation { editMode = .inactive }
-                    }
-                    .fontWeight(.semibold)
-                } else {
-                    Button {
-                        model.ui.selectedTab = .search
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Add songs")
-                    Menu {
-                        if !isLiked {
-                            Button {
-                                withAnimation { editMode = .active }
-                            } label: {
-                                Label("Edit", systemImage: "checklist")
-                            }
-                            .disabled(allRows.isEmpty)
-                            Button {
-                                newName = title
-                                isRenaming = true
-                            } label: {
-                                Label("Rename", systemImage: "pencil")
-                            }
-                        }
-                        Button {
-                            model.library.togglePin(pinRef)
-                        } label: {
-                            if model.library.isPinned(pinRef) {
-                                Label("Unpin", systemImage: "pin.slash")
-                            } else {
-                                Label("Pin", systemImage: "pin")
-                            }
-                        }
-                        if let playlist {
-                            Button(role: .destructive) {
-                                let before = model.library.snapshot
-                                let name = playlist.name
-                                model.library.deletePlaylist(playlist.id)
-                                dismiss()
-                                model.ui.showToast("Deleted “\(name)”", systemImage: "trash") { [library = model.library] in
-                                    library.restore(before)
-                                }
-                            } label: {
-                                Label("Delete Playlist", systemImage: "trash")
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .accessibilityLabel("More")
-                }
-            }
-    
+            PlaylistToolbar(
+                isEditing: isEditing,
+                isLiked: isLiked,
+                canDelete: playlist != nil,
+                title: title,
+                showsInlineTitle: showsInlineTitle,
+                selectedCount: selection.count,
+                totalCount: allRows.count,
+                isPinned: model.library.isPinned(pinRef),
+                toggleSelectAll: {
+                    selection = selection.count == allRows.count ? [] : Set(allRows.map(\.id))
+                },
+                setEditing: { editing in
+                    withAnimation { editMode = editing ? .active : .inactive }
+                },
+                addSongs: { model.ui.selectedTab = .search },
+                rename: {
+                    newName = title
+                    isRenaming = true
+                },
+                togglePin: { model.library.togglePin(pinRef) },
+                deletePlaylist: deletePlaylist
+            )
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top > 300
@@ -262,6 +209,17 @@ struct PlaylistDetailView: View {
         }
     }
 
+    private func deletePlaylist() {
+        guard let playlist else { return }
+        let before = model.library.snapshot
+        let name = playlist.name
+        model.library.deletePlaylist(playlist.id)
+        dismiss()
+        model.ui.showToast("Deleted “\(name)”", systemImage: "trash") { [library = model.library] in
+            library.restore(before)
+        }
+    }
+
     private var pinRef: PinRef {
         if let playlist { return .playlist(playlist.id) }
         return .liked
@@ -297,6 +255,87 @@ struct PlaylistDetailView: View {
         let noun = count == 1 ? "song" : "songs"
         model.ui.showToast("Removed \(count) \(noun)", systemImage: "trash") { [library = model.library] in
             library.restore(before)
+        }
+    }
+}
+
+/// Toolbar for the playlist screen: normal (add, more menu) or edit mode (select all, count, done).
+private struct PlaylistToolbar: ToolbarContent {
+    let isEditing: Bool
+    let isLiked: Bool
+    let canDelete: Bool
+    let title: String
+    let showsInlineTitle: Bool
+    let selectedCount: Int
+    let totalCount: Int
+    let isPinned: Bool
+    let toggleSelectAll: () -> Void
+    let setEditing: (Bool) -> Void
+    let addSongs: () -> Void
+    let rename: () -> Void
+    let togglePin: () -> Void
+    let deletePlaylist: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if isEditing {
+                Button(selectedCount == totalCount ? "Deselect All" : "Select All", action: toggleSelectAll)
+            }
+        }
+        ToolbarItem(placement: .principal) {
+            principalTitle
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            trailingItems
+        }
+    }
+
+    @ViewBuilder
+    private var principalTitle: some View {
+        if isEditing {
+            Text(selectedCount == 0 ? "Select songs" : "\(selectedCount) selected")
+                .font(.headline)
+        } else {
+            Text(title)
+                .font(.headline)
+                .lineLimit(1)
+                .opacity(showsInlineTitle ? 1 : 0)
+        }
+    }
+
+    @ViewBuilder
+    private var trailingItems: some View {
+        if isEditing {
+            Button("Done") { setEditing(false) }
+                .fontWeight(.semibold)
+        } else {
+            Button(action: addSongs) {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel("Add songs")
+            Menu {
+                moreMenu
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("More")
+        }
+    }
+
+    @ViewBuilder
+    private var moreMenu: some View {
+        if !isLiked {
+            Button { setEditing(true) } label: { Label("Edit", systemImage: "checklist") }
+                .disabled(totalCount == 0)
+            Button(action: rename) { Label("Rename", systemImage: "pencil") }
+        }
+        Button(action: togglePin) {
+            Label(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin")
+        }
+        if canDelete {
+            Button(role: .destructive, action: deletePlaylist) {
+                Label("Delete Playlist", systemImage: "trash")
+            }
         }
     }
 }
