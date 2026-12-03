@@ -126,15 +126,47 @@ struct YouTubeAPIClient: Sendable {
         do {
             result = try await session.data(for: request)
         } catch {
-            throw YouTubeAPIError.transport(error.localizedDescription)
+            throw YouTubeAPIError.transport(redacted(error.localizedDescription))
         }
         let data = result.0
         let status = (result.1 as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let envelope = try? JSONDecoder().decode(YTErrorEnvelope.self, from: data)
-            throw YouTubeAPIError.http(status: status, reason: envelope?.firstReason, message: envelope?.error.message)
+            throw YouTubeAPIError.http(
+                status: status,
+                reason: envelope?.firstReason.map(redacted),
+                message: envelope?.error.message.map(redacted)
+            )
         }
-        return try Self.decode(T.self, from: data)
+        do {
+            return try Self.decode(T.self, from: data)
+        } catch {
+            // `error` may be typed `any Error` here (FullTypedThrows is not enabled).
+            throw ((error as? YouTubeAPIError) ?? .decoding(String(describing: error))).redacting(apiKey)
+        }
+    }
+
+    /// Error text is shown in the UI and written to the event log, so it must never carry the key
+    /// (or a request URL containing it).
+    func redacted(_ text: String) -> String {
+        Self.redact(text, apiKey: apiKey)
+    }
+
+    static func redact(_ text: String, apiKey: String) -> String {
+        guard !apiKey.isEmpty else { return text }
+        return text.replacingOccurrences(of: apiKey, with: "<redacted>")
+    }
+}
+
+extension YouTubeAPIError {
+    func redacting(_ apiKey: String) -> YouTubeAPIError {
+        let redact = { (text: String) in YouTubeAPIClient.redact(text, apiKey: apiKey) }
+        switch self {
+        case .missingAPIKey: return self
+        case let .http(status, reason, message): return .http(status: status, reason: reason.map(redact), message: message.map(redact))
+        case let .decoding(detail): return .decoding(redact(detail))
+        case let .transport(detail): return .transport(redact(detail))
+        }
     }
 
     static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws(YouTubeAPIError) -> T {

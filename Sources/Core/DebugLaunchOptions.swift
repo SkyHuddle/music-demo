@@ -8,20 +8,42 @@ import Foundation
 ///     -demoVideoID <id>                 loads that video in the Stage (official IFrame player via
 ///                                       YouTubePlayerKit `load(source:)`, exactly like a tapped result)
 ///     -demoResults                      fills the Search tab with a few hard-coded sample rows
+///     -demoQuery "<text>"               opens Search, types <text> into the field and submits it
+///                                       through the normal path (real search.list + videos.list;
+///                                       costs 101 quota units unless cached)
+///     -demoPlayFirst                    with -demoQuery: then plays the first embeddable result
+///                                       through the normal player path (like tapping that row)
 ///
 /// Not compiled into Release builds.
 struct DebugLaunchOptions: Equatable, Sendable {
 
-    static let optionNames: Set<String> = ["-initialTab", "-demoVideoID", "-demoResults"]
+    static let optionNames: Set<String> = [
+        "-initialTab", "-demoVideoID", "-demoResults", "-demoQuery", "-demoPlayFirst",
+    ]
 
     var initialTab: String?
     var demoVideoID: String?
     var demoResults = false
+    var demoQuery: String?
+    var demoPlayFirst = false
 
-    init(initialTab: String? = nil, demoVideoID: String? = nil, demoResults: Bool = false) {
+    init(
+        initialTab: String? = nil,
+        demoVideoID: String? = nil,
+        demoResults: Bool = false,
+        demoQuery: String? = nil,
+        demoPlayFirst: Bool = false
+    ) {
         self.initialTab = initialTab
         self.demoVideoID = demoVideoID
         self.demoResults = demoResults
+        self.demoQuery = demoQuery
+        self.demoPlayFirst = demoPlayFirst
+    }
+
+    /// The tab to select at launch: `-initialTab` if given, else Search when `-demoQuery` is set.
+    var launchTab: String? {
+        initialTab ?? (demoQuery != nil ? "search" : nil)
     }
 
     /// Parses `ProcessInfo.arguments`-style input. Unknown arguments are ignored. A value-taking
@@ -46,6 +68,15 @@ struct DebugLaunchOptions: Equatable, Sendable {
                 }
             case "-demoResults":
                 demoResults = true
+            case "-demoQuery":
+                // Whitespace-only queries are ignored (the search field would not submit them).
+                if let value {
+                    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    demoQuery = trimmed.isEmpty ? nil : trimmed
+                    index += 1
+                }
+            case "-demoPlayFirst":
+                demoPlayFirst = true
             default:
                 break
             }

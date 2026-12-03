@@ -114,5 +114,13 @@ extension SearchModel {
         lastSubmittedQuery = query
         results = items
     }
+
+    /// CI screenshots only (`-demoQuery`): puts `text` in the search field and submits it through
+    /// the normal `submit()` path (real search.list + videos.list), then waits for it to finish.
+    func submitDemoQuery(_ text: String) async {
+        query = text
+        submit()
+        await searchTask?.value
+    }
 }
 #endif

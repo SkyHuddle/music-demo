@@ -196,4 +196,17 @@ struct YouTubeDecodingTests {
     func apiKeyNormalization(raw: String?, expected: String?) {
         #expect(AppConfig.normalizedAPIKey(raw) == expected)
     }
+
+    @Test func errorTextNeverCarriesTheAPIKey() {
+        let key = "AIzaTestKey123"
+        let url = YouTubeAPIClient(apiKey: key, bundleIdentifier: nil).searchURL(query: "x").absoluteString
+        let redacted = YouTubeAPIClient.redact("failed: \(url)", apiKey: key)
+        #expect(!redacted.contains(key))
+        #expect(redacted.contains("key=<redacted>"))
+        let error = YouTubeAPIError.transport("bad \(url)").redacting(key)
+        #expect(!error.description.contains(key))
+        let http = YouTubeAPIError.http(status: 400, reason: key, message: "x \(key)").redacting(key)
+        #expect(!http.description.contains(key))
+        #expect(YouTubeAPIClient.redact("text", apiKey: "") == "text")
+    }
 }

@@ -62,7 +62,24 @@ final class AppModel {
             "initial_tab": options.initialTab ?? "nil",
             "demo_video": options.demoVideoID ?? "nil",
             "demo_results": LogFormat.flag(options.demoResults),
+            "demo_query": options.demoQuery ?? "nil",
+            "demo_play_first": LogFormat.flag(options.demoPlayFirst),
         ])
+        if let query = options.demoQuery {
+            // Real search through the normal submit path; then, optionally, the same call a tap on
+            // the first embeddable row makes (PlayerController.play -> YouTubePlayerKit load(source:)).
+            Task { [search, player, log] in
+                await search.submitDemoQuery(query)
+                guard options.demoPlayFirst else { return }
+                let results = search.results
+                guard let index = results.firstIndex(where: { $0.embeddable == true }) else {
+                    log.log(.app, "debug_play_first", ["result": "no_embeddable_result", "results": String(results.count)])
+                    return
+                }
+                log.log(.app, "debug_play_first", ["result": "play", "index": String(index), "video": results[index].id])
+                player.play(items: results, startAt: index)
+            }
+        }
         if options.demoResults {
             search.showDemoResults(DebugLaunchOptions.demoVideos)
         }

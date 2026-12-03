@@ -17,8 +17,8 @@ struct RootView: View {
     init(model: AppModel) {
         self.model = model
         #if DEBUG
-        // CI screenshots: -initialTab search|coverage|log (see DebugLaunchOptions).
-        if let tab = DebugLaunchOptions.current.initialTab.flatMap(AppTab.init(rawValue:)) {
+        // CI screenshots: -initialTab search|coverage|log, or Search for -demoQuery (see DebugLaunchOptions).
+        if let tab = DebugLaunchOptions.current.launchTab.flatMap(AppTab.init(rawValue:)) {
             _selectedTab = State(initialValue: tab)
         }
         #endif

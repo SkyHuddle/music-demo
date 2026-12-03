@@ -4,9 +4,15 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      real_search:
+        description: "Also screenshot a REAL YouTube search (spends 1-2 of ~100 daily search.list calls)"
+        type: boolean
+        default: false
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Per event, so a manual run does not cancel the push run for the same commit (or vice versa).
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # Runner/Xcode facts verified on 2026-12-02 against actions/runner-images
@@ -130,6 +136,12 @@ jobs:
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           DEMO_VIDEO_ID: aqz-KE-bpKQ # Big Buck Bunny, Blender Foundation (embeddable, checked via oEmbed)
+          # Real searches cost quota (search.list = 100 units, ~100/day), so only on a manual run
+          # with real_search=true; never on push or pull_request.
+          REAL_SEARCH: ${{ github.event_name == 'workflow_dispatch' && inputs.real_search == true }}
+          REAL_QUERY: Daft Punk Get Lucky
+          # Only used to check (silently) that the key appears in no uploaded file; never printed.
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           set -euo pipefail
           APP=build/DerivedData/Build/Products/Debug-iphonesimulator/Prototype.app
@@ -168,10 +180,28 @@ jobs:
           sleep 25; shot 04-player
           sleep 15; shot 05-player-retake
 
+          if [ "$REAL_SEARCH" = "true" ]; then
+            # 1) Real search through the normal submit path (search.list + videos.list).
+            launch -demoQuery "$REAL_QUERY"
+            sleep 10; shot 06-search-real
+            # 2) Same query again (a fresh launch, so a 2nd search.list call), then the first
+            #    embeddable result is played through the normal player path.
+            launch -demoQuery "$REAL_QUERY" -demoPlayFirst
+            sleep 15; shot 07-search-real-playing
+          else
+            echo "Real-search screenshots skipped (run manually with real_search=true)."
+          fi
+
           # The app's own event log (player states, errors) shows whether the embed really played.
           DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)
           cp "$DATA"/Documents/*-events.log "$OUT/events.log" 2>/dev/null || true
-          grep -E "cat=player|cat=player_error|debug_launch" "$OUT/events.log" | tail -40 || true
+          grep -E "cat=player|cat=player_error|cat=search|debug_launch|debug_play" "$OUT/events.log" | tail -60 || true
+          # The key must never end up in an uploaded file (-q: never print the matching line).
+          if [ -n "${YOUTUBE_API_KEY:-}" ] && grep -rqF -- "$YOUTUBE_API_KEY" "$OUT"; then
+            echo "::error::The API key was found in build/screenshots; deleting the files instead of uploading them."
+            rm -rf "$OUT"
+            exit 1
+          fi
           ls -l "$OUT"
 
       - name: Upload screenshots
