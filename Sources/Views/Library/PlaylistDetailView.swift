@@ -65,76 +65,101 @@ struct PlaylistDetailView: View {
     private var listCore: some View {
         let shown = rows
         let currentID = model.player.currentItem?.id
+        let moveAction: ((IndexSet, Int) -> Void)? = canReorder ? { source, destination in move(source, destination) } : nil
+        let deleteAction: ((IndexSet) -> Void)? = isEditing ? nil : { offsets in
+            remove(Set(offsets.map { shown[$0].id }))
+        }
         return List(selection: $selection) {
-            PlaylistHeader(
-                model: model,
-                title: title,
-                isLiked: isLiked,
-                playlist: playlist,
-                items: allRows.map(\.item),
-                query: $query,
-                sort: $sort,
-                isEditing: isEditing
-            )
-            .listRowInsets(EdgeInsets(top: 4, leading: DS.gutter, bottom: 8, trailing: DS.gutter))
-            .listRowBackground(DS.base)
-            .listRowSeparator(.hidden)
-            .selectionDisabled()
-
+            header
             if shown.isEmpty {
-                Text(allRows.isEmpty ? (isLiked ? "Songs you like show up here." : "No songs yet. Add some from Search.") : "No songs match “\(query)”.")
-                    .font(.subheadline)
-                    .foregroundStyle(DS.text2)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, DS.Space.xl)
-                    .listRowBackground(DS.base)
-                    .listRowSeparator(.hidden)
-                    .selectionDisabled()
+                emptyRow
             }
-
             ForEach(shown) { row in
-                let index = shown.firstIndex(of: row) ?? 0
-                SongRow(item: row.item, isCurrent: row.item.id == currentID) {
-                    if let seconds = row.item.durationSeconds, seconds > 0 {
-                        Text(ISO8601Duration.clockString(seconds: seconds))
-                            .font(DS.Typo.time)
-                            .foregroundStyle(DS.text3)
-                    }
-                    if !isEditing {
-                        Menu {
-                            TrackMenuItems(model: model, item: row.item)
-                            Button(role: .destructive) {
-                                remove([row.id])
-                            } label: {
-                                Label(isLiked ? "Remove from Liked Songs" : "Remove from Playlist", systemImage: "trash")
-                            }
-                        } label: {
-                            MoreGlyph()
-                        }
-                        .accessibilityLabel("More for \(row.item.title)")
-                    }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard !isEditing else { return }
-                    model.play(shown.map(\.item), startAt: index, sourceName: title, sourceID: sourceID)
-                }
-                .allowsHitTesting(!isEditing)
-                .contextMenu {
-                    TrackMenuItems(model: model, item: row.item)
-                }
-                .listRowInsets(EdgeInsets(top: 4, leading: DS.gutter, bottom: 4, trailing: DS.gutter - 8))
-                .listRowBackground(rowBackground(row, currentID: currentID))
-                .listRowSeparatorTint(DS.hairline)
+                songRow(row, in: shown, currentID: currentID)
             }
-            .onMove(perform: canReorder ? move : nil)
-            .onDelete(perform: isEditing ? nil : { offsets in remove(Set(offsets.map { shown[$0].id })) })
+            .onMove(perform: moveAction)
+            .onDelete(perform: deleteAction)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(DS.base)
         .contentMargins(.bottom, DS.Space.l, for: .scrollContent)
         .environment(\.editMode, $editMode)
+    }
+
+    private var header: some View {
+        PlaylistHeader(
+            model: model,
+            title: title,
+            isLiked: isLiked,
+            playlist: playlist,
+            items: allRows.map(\.item),
+            query: $query,
+            sort: $sort,
+            isEditing: isEditing
+        )
+        .listRowInsets(EdgeInsets(top: 4, leading: DS.gutter, bottom: 8, trailing: DS.gutter))
+        .listRowBackground(DS.base)
+        .listRowSeparator(.hidden)
+        .selectionDisabled()
+    }
+
+    private var emptyRow: some View {
+        let message: String
+        if allRows.isEmpty {
+            message = isLiked ? "Songs you like show up here." : "No songs yet. Add some from Search."
+        } else {
+            message = "No songs match “\(query)”."
+        }
+        return Text(message)
+            .font(.subheadline)
+            .foregroundStyle(DS.text2)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, DS.Space.xl)
+            .listRowBackground(DS.base)
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+    }
+
+    private func songRow(_ row: PlaylistRow, in shown: [PlaylistRow], currentID: String?) -> some View {
+        let index = shown.firstIndex(of: row) ?? 0
+        return SongRow(item: row.item, isCurrent: row.item.id == currentID) {
+            rowTrailing(row)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isEditing else { return }
+            model.play(shown.map(\.item), startAt: index, sourceName: title, sourceID: sourceID)
+        }
+        .allowsHitTesting(!isEditing)
+        .contextMenu {
+            TrackMenuItems(model: model, item: row.item)
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: DS.gutter, bottom: 4, trailing: DS.gutter - 8))
+        .listRowBackground(rowBackground(row, currentID: currentID))
+        .listRowSeparatorTint(DS.hairline)
+    }
+
+    @ViewBuilder
+    private func rowTrailing(_ row: PlaylistRow) -> some View {
+        if let seconds = row.item.durationSeconds, seconds > 0 {
+            Text(ISO8601Duration.clockString(seconds: seconds))
+                .font(DS.Typo.time)
+                .foregroundStyle(DS.text3)
+        }
+        if !isEditing {
+            Menu {
+                TrackMenuItems(model: model, item: row.item)
+                Button(role: .destructive) {
+                    remove(Set([row.id]))
+                } label: {
+                    Label(isLiked ? "Remove from Liked Songs" : "Remove from Playlist", systemImage: "trash")
+                }
+            } label: {
+                MoreGlyph()
+            }
+            .accessibilityLabel("More for \(row.item.title)")
+        }
     }
 
     private var withToolbar: some View {
