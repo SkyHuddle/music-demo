@@ -63,6 +63,8 @@ final class UIState {
     var settingsDetent: PresentationDetent = .large
     var settingsPath: [SettingsRoute] = []
     var addToPlaylist: AddToPlaylistRequest?
+    /// Set while a screen needs the bottom edge to itself (playlist edit mode).
+    var hidesMiniPlayer = false
 
     private(set) var toast: ToastMessage?
     @ObservationIgnored private var toastTask: Task<Void, Never>?

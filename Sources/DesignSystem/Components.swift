@@ -164,10 +164,10 @@ struct SongRow<Trailing: View>: View {
                         .lineLimit(1)
                 }
                 if let reason {
-                    Label(reason, systemImage: "nosign")
-                        .font(.caption)
-                        .foregroundStyle(DS.text3)
-                        .lineLimit(2)
+                    Text(reason)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DS.text2)
+                        .lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,7 +180,7 @@ struct SongRow<Trailing: View>: View {
     }
 
     private var defaultSubtitle: String {
-        var parts = [item.channelTitle]
+        var parts = [item.displayArtist]
         if let seconds = item.durationSeconds, seconds > 0 {
             parts.append(ISO8601Duration.clockString(seconds: seconds))
         }

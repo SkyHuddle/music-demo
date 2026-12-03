@@ -42,6 +42,7 @@ struct AddToPlaylistSheet: View {
                         }
                     }
                     .sheetRowStyle()
+                    .listRowSeparator(.hidden, edges: .top)
                 }
 
                 HStack(spacing: DS.Space.s) {
@@ -142,7 +143,7 @@ struct AddToPlaylistSheet: View {
     }
 
     private func subtitle(_ item: VideoItem) -> String {
-        [item.channelTitle, item.album ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [item.displayArtist, item.album ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func commit() {

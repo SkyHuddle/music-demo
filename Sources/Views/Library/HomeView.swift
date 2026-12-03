@@ -26,6 +26,8 @@ struct HomeView: View {
                     PlaylistDetailView(model: model, route: route)
                 }
         }
+        // Toolbar glyphs stay white; capri is reserved for state.
+        .tint(DS.text1)
     }
 
     static func greeting(for date: Date) -> String {
@@ -252,7 +254,7 @@ struct PinnedRow: View {
 
     @ViewBuilder
     private func pinTile(_ pin: PinRef) -> some View {
-        let size: CGFloat = inLibrary ? 104 : 84
+        let size: CGFloat = inLibrary ? 88 : 84
         switch pin {
         case .liked:
             tile(title: "Liked Songs", subtitle: inLibrary ? songs(model.library.snapshot.favourites.count) : nil, size: size, route: .liked) {

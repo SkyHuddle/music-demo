@@ -143,6 +143,7 @@ private struct PlayerPane: View {
                     .padding(.bottom, 12)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .mask(BottomFadeMask())
             }
         } else {
             VStack(spacing: 0) {
@@ -163,6 +164,17 @@ private struct PlayerPane: View {
                     .padding(.horizontal, NowPlayingView.inset)
                 Spacer(minLength: 8)
             }
+        }
+    }
+}
+
+/// Scrolling content fades out over its last 28 pt instead of being cut by the bottom row.
+struct BottomFadeMask: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 28)
         }
     }
 }
@@ -213,10 +225,15 @@ private struct NowPlayingInfo: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if let item {
-                        Text([item.channelTitle, item.album ?? ""].filter { !$0.isEmpty }.joined(separator: " — "))
-                            .font(.title3)
-                            .foregroundStyle(DS.textOnGlass2)
-                            .lineLimit(1)
+                        // Artist — Album when it fits, else just the artist (never a cut-off album).
+                        ViewThatFits(in: .horizontal) {
+                            Text([item.displayArtist, item.album ?? ""].filter { !$0.isEmpty }.joined(separator: " — "))
+                                .lineLimit(1)
+                            Text(item.displayArtist)
+                                .lineLimit(1)
+                        }
+                        .font(.title3)
+                        .foregroundStyle(DS.textOnGlass2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,7 +349,7 @@ private struct Scrubber: View {
             HStack {
                 Text(DurationText.clock(seconds: shown))
                 Spacer()
-                Text("\u{2212}" + DurationText.clock(seconds: duration.map { max(0, $0 - shown) }))
+                Text(duration.map { "\u{2212}" + DurationText.clock(seconds: max(0, $0 - shown)) } ?? "--:--")
             }
             .font(DS.Typo.time)
             .foregroundStyle(DS.textOnGlass2)

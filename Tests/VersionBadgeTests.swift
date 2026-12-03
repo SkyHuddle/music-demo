@@ -57,6 +57,11 @@ struct VersionBadgeTests {
         #expect(ranked.map(\.id) == ["b", "d", "a", "c"])
     }
 
+    @Test func displayArtistDropsTopicSuffix() {
+        #expect(VideoItem(id: "a", title: "", channelTitle: "Aurelia Dunn - Topic").displayArtist == "Aurelia Dunn")
+        #expect(VideoItem(id: "a", title: "", channelTitle: "Old Mill Sessions").displayArtist == "Old Mill Sessions")
+    }
+
     @Test func unavailableReason() {
         #expect(VideoItem(id: "a", title: "", channelTitle: "", embeddable: false).unavailableReason != nil)
         #expect(VideoItem(id: "a", title: "", channelTitle: "", embeddable: true).unavailableReason == nil)

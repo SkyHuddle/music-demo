@@ -43,6 +43,7 @@ struct CoverageView: View {
                 }
             }
         }
+        .tint(DS.accent)
         // A full run takes ~10-20 minutes; keep the screen awake so auto-lock doesn't cancel it.
         .onChange(of: runner.isRunning) { _, running in
             UIApplication.shared.isIdleTimerDisabled = running

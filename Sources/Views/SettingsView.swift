@@ -47,6 +47,7 @@ struct SettingsView: View {
                     if let exportURL {
                         ShareLink(item: exportURL, preview: SharePreview("Library.json")) {
                             Label("Export library", systemImage: "square.and.arrow.up")
+                                .foregroundStyle(DS.text1)
                         }
                     } else {
                         Label("Export library", systemImage: "square.and.arrow.up")
@@ -85,6 +86,7 @@ struct SettingsView: View {
                 .listRowBackground(DS.raised)
             }
             .listStyle(.insetGrouped)
+            .tint(DS.accent)
             .scrollContentBackground(.hidden)
             .background(DS.base)
             .navigationTitle("Settings")

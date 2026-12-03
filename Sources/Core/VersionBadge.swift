@@ -66,9 +66,17 @@ extension VideoItem {
         VersionBadge.badges(title: title, channel: channelTitle)
     }
 
+    /// The channel as an artist name: YouTube's auto-generated "<Artist> - Topic" channels lose
+    /// the suffix (the Official badge already says what it means).
+    var displayArtist: String {
+        let suffix = " - Topic"
+        if channelTitle.hasSuffix(suffix) { return String(channelTitle.dropLast(suffix.count)) }
+        return channelTitle
+    }
+
     /// Why this item can't be played here, if the Data API told us. Nil when playable or unknown.
     var unavailableReason: String? {
-        if isKnownNotEmbeddable { return "Can't play here · the owner turned off embedding" }
+        if isKnownNotEmbeddable { return "Can't play here · embedding is off" }
         if regionRestriction?.isBlocked(in: AppConfig.coverageRegionCode) == true {
             return "Not available in \(AppConfig.coverageRegionCode)"
         }

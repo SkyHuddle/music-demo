@@ -62,6 +62,7 @@ struct QueuePane: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
+        .mask(BottomFadeMask())
     }
 }
 
@@ -92,7 +93,7 @@ private struct QueueNowPlayingRow: View {
                         .foregroundStyle(Color.white)
                         .lineLimit(1)
                     if let item = player.currentItem {
-                        Text(item.channelTitle)
+                        Text(item.displayArtist)
                             .font(.subheadline)
                             .foregroundStyle(DS.textOnGlass2)
                             .lineLimit(1)

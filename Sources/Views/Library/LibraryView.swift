@@ -51,6 +51,8 @@ struct LibraryView: View {
                     }
                 }
         }
+        // Toolbar glyphs stay white; capri is reserved for state.
+        .tint(DS.text1)
     }
 
     @ViewBuilder

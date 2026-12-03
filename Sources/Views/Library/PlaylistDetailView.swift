@@ -84,6 +84,7 @@ struct PlaylistDetailView: View {
         .scrollContentBackground(.hidden)
         .background(DS.base)
         .contentMargins(.bottom, DS.Space.l, for: .scrollContent)
+        .tint(DS.accent)
         .environment(\.editMode, $editMode)
     }
 
@@ -123,7 +124,7 @@ struct PlaylistDetailView: View {
 
     private func songRow(_ row: PlaylistRow, in shown: [PlaylistRow], currentID: String?) -> some View {
         let index = shown.firstIndex(of: row) ?? 0
-        return SongRow(item: row.item, isCurrent: row.item.id == currentID) {
+        return SongRow(item: row.item, subtitle: row.item.displayArtist, isCurrent: row.item.id == currentID) {
             rowTrailing(row)
         }
         .contentShape(Rectangle())
@@ -241,6 +242,11 @@ struct PlaylistDetailView: View {
         }
         .onChange(of: editMode.isEditing) { _, editing in
             if !editing { selection = [] }
+            // Edit mode owns the bottom of the screen (E9): no tab bar, no mini-player.
+            model.ui.hidesMiniPlayer = editing
+        }
+        .onDisappear {
+            model.ui.hidesMiniPlayer = false
         }
     }
 

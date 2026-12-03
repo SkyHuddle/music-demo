@@ -70,6 +70,7 @@ struct SleepTimerSheet: View {
             }
             .sensoryFeedback(.selection, trigger: taps)
         }
+        .tint(DS.text1)
         .presentationDetents([.medium, .large])
     }
 

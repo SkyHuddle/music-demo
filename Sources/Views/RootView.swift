@@ -90,7 +90,7 @@ private struct MiniPlayerAccessory: ViewModifier {
     let model: AppModel
 
     private var isVisible: Bool {
-        model.player.mode == .normal && model.player.queue.current != nil
+        model.player.mode == .normal && model.player.queue.current != nil && !model.ui.hidesMiniPlayer
     }
 
     func body(content: Content) -> some View {

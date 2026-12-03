@@ -8,6 +8,7 @@ struct MiniPlayer: View {
     let model: AppModel
 
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.dsSolidSurfaces) private var solidSurfaces
     @State private var playTaps = 0
     @State private var skipTaps = 0
 
@@ -70,6 +71,15 @@ struct MiniPlayer: View {
         .foregroundStyle(DS.text1)
         .padding(.leading, isInline ? 4 : 6)
         .padding(.trailing, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // Reduce glass / Reduce Transparency: a solid surface over the system's glass capsule.
+            if solidSurfaces {
+                Capsule()
+                    .fill(DS.solidGlass)
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             model.ui.openNowPlaying()
@@ -97,7 +107,7 @@ struct MiniPlayer: View {
 
     private func subtitle(for item: VideoItem?) -> String? {
         guard let item else { return nil }
-        let parts = [item.channelTitle, item.album ?? ""].filter { !$0.isEmpty }
+        let parts = [item.displayArtist, item.album ?? ""].filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

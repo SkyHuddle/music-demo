@@ -53,6 +53,7 @@ struct SearchView: View {
                     search.submit()
                 }
         }
+        .tint(DS.text1)
     }
 
     @ViewBuilder
@@ -171,7 +172,7 @@ struct SearchView: View {
                     .tint(Color(hex: 0x3A3A42))
                 }
                 .contextMenu { TrackMenuItems(model: model, item: item) }
-                .searchRowStyle(top: 6, bottom: 6)
+                .searchRowStyle(top: 6, bottom: 6, isSongRow: true)
             }
         }
         .listStyle(.plain)
@@ -182,10 +183,13 @@ struct SearchView: View {
 }
 
 private extension View {
-    func searchRowStyle(top: CGFloat, bottom: CGFloat) -> some View {
-        listRowInsets(EdgeInsets(top: top, leading: DS.gutter, bottom: bottom, trailing: DS.gutter - 8))
+    /// Song rows end in a 44 pt "•••" target, so they sit 8 pt closer to the edge (the glyph
+    /// itself lands on the gutter). Cards and headers use the plain gutter and no separators.
+    func searchRowStyle(top: CGFloat, bottom: CGFloat, isSongRow: Bool = false) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: DS.gutter, bottom: bottom, trailing: isSongRow ? DS.gutter - 8 : DS.gutter))
             .listRowBackground(DS.base)
             .listRowSeparatorTint(DS.hairline)
+            .listRowSeparator(isSongRow ? .automatic : .hidden)
     }
 }
 
@@ -210,7 +214,7 @@ private struct TopResultCard: View {
                     .lineLimit(2)
                 HStack(spacing: 6) {
                     ForEach(badges.prefix(2), id: \.self) { VersionBadgeView(badge: $0) }
-                    Text([item.channelTitle, item.durationSeconds.map { ISO8601Duration.clockString(seconds: $0) } ?? ""]
+                    Text([item.displayArtist, item.durationSeconds.map { ISO8601Duration.clockString(seconds: $0) } ?? ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline)
                         .foregroundStyle(DS.text2)
